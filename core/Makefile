@@ -4308,6 +4308,9 @@ endif
 ifeq ($(INSTALLED_RECOVERYIMAGE_TARGET),)
 	$(hide) echo "no_recovery=true" >> $@
 endif
+ifeq ($(BOARD_SKIP_RECOVERY_INSTALL),true)
+	$(hide) echo "skip_recovery_install=true" >> $@
+endif
 ifdef BOARD_INCLUDE_RECOVERY_DTBO
 	$(hide) echo "include_recovery_dtbo=true" >> $@
 endif

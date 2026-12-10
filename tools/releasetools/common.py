@@ -3036,6 +3036,19 @@ def ExtractAvbPublicKey(avbtool, key):
   return output
 
 
+def CheckNoRecoveryInstallArtifacts(input_file):
+  """Reject stale automatic recovery installers in an opted-out target build."""
+  names = input_file.namelist() if isinstance(input_file, zipfile.ZipFile) else None
+  for prefix in ("SYSTEM", "SYSTEM/vendor", "VENDOR"):
+    for suffix in ("bin/install-recovery.sh", "etc/install-recovery.sh",
+                   "etc/recovery.img", "recovery-from-boot.p"):
+      name = prefix + "/" + suffix
+      present = name in names if names is not None else os.path.lexists(
+          os.path.join(input_file, name))
+      if present:
+        raise ExternalError("Recovery is managed separately; remove stale " + name)
+
+
 def MakeRecoveryPatch(input_dir, output_sink, recovery_img, boot_img,
                       info_dict=None):
   """Generates the recovery-from-boot patch and writes the script to output.
@@ -3055,6 +3068,12 @@ def MakeRecoveryPatch(input_dir, output_sink, recovery_img, boot_img,
   """
   if info_dict is None:
     info_dict = OPTIONS.info_dict
+
+  # Devices with a separately managed recovery must not install an automatic
+  # recovery replacement script or payload as part of their system image.
+  if info_dict.get("skip_recovery_install") == "true":
+    CheckNoRecoveryInstallArtifacts(input_dir)
+    return
 
   full_recovery_image = info_dict.get("full_recovery_image") == "true"
   board_uses_vendorimage = info_dict.get("board_uses_vendorimage") == "true"

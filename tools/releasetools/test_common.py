@@ -1571,6 +1571,32 @@ class InstallRecoveryScriptFormatTest(test_utils.ReleaseToolsTestCase):
     validate_target_files.ValidateInstallRecoveryScript(self._tempdir,
                                                         self._info)
 
+  def test_separately_managed_recovery(self):
+    self._info["skip_recovery_install"] = "true"
+    writes = []
+    common.MakeRecoveryPatch(self._tempdir, lambda name, data: writes.append(name),
+                             None, None, self._info)
+    self.assertEqual([], writes)
+    validate_target_files.ValidateInstallRecoveryScript(self._tempdir, self._info)
+
+    # A dirty rebuild must fail instead of shipping an old automatic installer.
+    self._out_tmp_sink("vendor/bin/install-recovery.sh", b"stale installer")
+    self.assertRaises(common.ExternalError, common.MakeRecoveryPatch,
+                      self._tempdir, lambda name, data: None, None, None, self._info)
+    self.assertRaises(common.ExternalError,
+                      validate_target_files.ValidateInstallRecoveryScript,
+                      self._tempdir, self._info)
+
+  def test_recovery_install_artifacts_in_zip(self):
+    path = common.MakeTempFile(suffix=".zip")
+    with zipfile.ZipFile(path, "w") as archive:
+      # A build artifact under IMAGES is allowed; automatic installation is not.
+      archive.writestr("IMAGES/recovery.img", b"image")
+      common.CheckNoRecoveryInstallArtifacts(archive)
+      archive.writestr("VENDOR/recovery-from-boot.p", b"stale patch")
+      self.assertRaises(common.ExternalError,
+                        common.CheckNoRecoveryInstallArtifacts, archive)
+
   @test_utils.SkipIfExternalToolsUnavailable()
   def test_recovery_from_boot(self):
     recovery_image = common.File("recovery.img", self.recovery_data)

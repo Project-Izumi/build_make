@@ -160,6 +160,10 @@ def ValidateInstallRecoveryScript(input_tmp, info_dict):
   under IMAGES/.
   """
 
+  if info_dict.get("skip_recovery_install") == "true":
+    common.CheckNoRecoveryInstallArtifacts(input_tmp)
+    return
+
   board_uses_vendorimage = info_dict.get("board_uses_vendorimage") == "true"
 
   if board_uses_vendorimage:

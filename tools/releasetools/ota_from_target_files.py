@@ -758,7 +758,8 @@ def WriteFullOTAPackage(input_zip, output_file):
       metadata=metadata,
       info_dict=OPTIONS.info_dict)
 
-  assert HasRecoveryPatch(input_zip, info_dict=OPTIONS.info_dict)
+  if OPTIONS.info_dict.get("skip_recovery_install") != "true":
+    assert HasRecoveryPatch(input_zip, info_dict=OPTIONS.info_dict)
 
   # Assertions (e.g. downgrade check, device properties check).
   #ts = target_info.GetBuildProp("ro.build.date.utc")
@@ -1974,6 +1975,12 @@ def GenerateAbOtaPackage(target_file, output_file, source_file=None):
 
 def GenerateNonAbOtaPackage(target_file, output_file, source_file=None):
   """Generates a non-A/B OTA package."""
+  if OPTIONS.two_step and OPTIONS.info_dict.get("skip_recovery_install") == "true":
+    raise common.ExternalError(
+        "Two-step OTAs overwrite recovery, which this device manages separately")
+  if OPTIONS.info_dict.get("skip_recovery_install") == "true":
+    with zipfile.ZipFile(target_file) as input_zip:
+      common.CheckNoRecoveryInstallArtifacts(input_zip)
   # Sanity check the loaded info dicts first.
   if OPTIONS.info_dict.get("no_recovery") == "true":
     raise common.ExternalError(
